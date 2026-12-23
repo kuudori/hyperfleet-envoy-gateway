@@ -27,6 +27,5 @@ replace() {
 replace Dockerfile 2 '^ARG APP_VERSION=.*' "ARG APP_VERSION=\"${TAG#v}\""
 replace Dockerfile 1 '^ARG EG_COMMIT=.*' "ARG EG_COMMIT=\"$commit\""
 replace README.md 1 '^\| Envoy Gateway \| .*' "| Envoy Gateway | \`$TAG\`, tag object \`$tag_object\`, commit \`$commit\` |"
-replace README.md 1 '`ENVOY_GATEWAY_VERSION: [^`]*` and `GIT_COMMIT_ID: [^`]*`' "\`ENVOY_GATEWAY_VERSION: $TAG\` and \`GIT_COMMIT_ID: $commit\`"
 
 echo "envoy-gateway is at $TAG ($commit). Build the image before you commit, and test it with the gateway before a consumer uses it (see README.md)."

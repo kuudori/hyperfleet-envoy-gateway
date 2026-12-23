@@ -20,8 +20,10 @@ The submodule path is `envoy-gateway`. `.gitmodules` follows the `release/v1.9` 
 ```bash
 git clone --recurse-submodules https://github.com/openshift-hyperfleet/hyperfleet-envoy-gateway.git
 cd hyperfleet-envoy-gateway
-podman build -t hf-envoy-gateway:local .
+make image IMAGE_REGISTRY=localhost IMAGE_NAME=hf-envoy-gateway IMAGE_TAG=local
 ```
+
+`make image` builds for `linux/amd64`. Set `PLATFORM=linux/arm64` for a local image on an arm64 machine. `make help` lists the other targets.
 
 The `Makefile` builds the upstream `cmd/envoy-gateway` package with `go build -overlay`. The overlay adds `overlay/fips.go` to that package, so the submodule stays unchanged. The `Dockerfile` stops the build when:
 
@@ -35,12 +37,12 @@ The image label `version` is `APP_VERSION`, so the release tags follow the upstr
 Check the result:
 
 ```bash
-podman run --rm hf-envoy-gateway:local version
-podman run --rm hf-envoy-gateway:local certgen --help
-podman run --rm hf-envoy-gateway:local envoy shutdown-manager --help
+podman run --rm localhost/hf-envoy-gateway:local version
+podman run --rm localhost/hf-envoy-gateway:local certgen --help
+podman run --rm localhost/hf-envoy-gateway:local envoy shutdown-manager --help
 ```
 
-The first command prints `ENVOY_GATEWAY_VERSION: v1.9.5` and `GIT_COMMIT_ID: 938778b2b0c24dcdeea07a5e0b60ee6a587a512e`. The others exit with code 0.
+The first command prints `ENVOY_GATEWAY_VERSION` and `GIT_COMMIT_ID` with the version and commit from the table above. The others exit with code 0.
 
 ## Release
 
@@ -85,8 +87,9 @@ For a CVE in the controller:
    The command checks out the tag in `envoy-gateway` and updates the version and commit in the `Dockerfile` and the pins in this file. It accepts only `v1.9.x` tags (see "Version rule").
 2. Build the image (see "Build") and test it (see "Test an image change").
 3. Commit `envoy-gateway`, `Dockerfile` and `README.md` together.
+4. Run `make verify-envoy-gateway`. It fails when the committed submodule or a pin is not the upstream release. The Konflux build cannot check this, because its build context has no git metadata.
 
-MintMaker can open pull requests that move the submodule to a newer commit of `release/v1.9`. Merge such a pull request only when the new commit is a `v1.9.x` tag. Otherwise `envoy-gateway/VERSION` stays at the last tag and the image would carry unreleased upstream code under that tag's version. Close the pull request instead.
+MintMaker can open pull requests that move the submodule to a newer commit of `release/v1.9`. Close them. Such a commit is usually not a release: `envoy-gateway/VERSION` stays at the last tag, and the image would carry unreleased upstream code under that tag's version. `make verify-envoy-gateway` fails on these pull requests. Take a new release with `make update-envoy-gateway`.
 
 ## Pick up OSSM fixes
 
@@ -109,6 +112,6 @@ Each Envoy Gateway minor targets one Envoy minor. Envoy Gateway v1.9.x pairs wit
 
 ## Test an image change
 
-This repository checks only the image build. It does not test the image with the HyperFleet gateway.
+This repository checks only the pins, the upstream unit tests and the image build. It does not test the image with the HyperFleet gateway.
 
 Before a consumer pins a new controller or OSSM proxy digest, run the gateway checks with both images. Use an amd64 cluster. The planned place for them is the gateway test in [hyperfleet-infra](https://github.com/openshift-hyperfleet/hyperfleet-infra) (`make check-gateway-e2e`), with HYPERFLEET-1990. Until then, use the 27 checks from HYPERFLEET-2011 and attach the result to the ticket for the image change.
